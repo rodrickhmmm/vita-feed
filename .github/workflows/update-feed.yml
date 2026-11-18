@@ -109,6 +109,7 @@ jobs:
           }
 
           async function getOAuth(url) {
+            if (!oauthToken) oauthToken = await oauthTokenPromise;
             if (!oauthToken) throw new Error("OAuth is not configured");
             const r = await fetch(url, {
               headers: {
@@ -122,7 +123,10 @@ jobs:
           }
 
           let oauthToken = null;
-          try { oauthToken = await getOAuthToken(); } catch (e) { console.log(`OAuth failed (${e.message})`); }
+          const oauthTokenPromise = getOAuthToken().catch(e => {
+            console.log(`OAuth failed (${e.message})`);
+            return null;
+          });
 
           async function fetchSub(sub) {
             const tries = [
