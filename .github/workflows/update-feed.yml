@@ -30,7 +30,7 @@ jobs:
           REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
           REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
         run: |
-          node - <<'EOF'
+          node --input-type=commonjs - <<'EOF'
           const fs = require("fs");
           const SUBS = ["VitaPiracy", "vitahacks", "PSVitaHomebrew"];
           const UA = "Mozilla/5.0 (compatible; vita-feed-updater/1.0)";
