@@ -52,6 +52,26 @@ jobs:
             }));
           }
 
+          function fromMirror(j, sub) {
+            const rows = j.data || j.posts || j.results || (Array.isArray(j) ? j : []);
+            return rows.filter(d => d && !d.stickied).map(d => ({
+              id: d.id,
+              sub: sub || d.subreddit,
+              title: d.title,
+              flair: d.link_flair_text || d.flair || null,
+              score: d.score ?? null,
+              comments: d.num_comments ?? d.comments ?? null,
+              created: d.created_utc || (d.created ? Date.parse(d.created) / 1000 : 0),
+              author: d.author || "[deleted]",
+              permalink: d.permalink
+                ? ("https://www.reddit.com" + d.permalink)
+                : (d.url || "https://www.reddit.com/r/" + sub),
+              link: d.is_self ? null : (d.url || null),
+              domain: d.domain || "reddit.com",
+              thumb: /^https?:/.test(d.thumbnail || "") ? d.thumbnail : null
+            })).filter(p => p.id && p.title);
+          }
+
           function fromAtom(xml, sub) {
             return xml.split("<entry>").slice(1).map(e => {
               const g = re => (e.match(re) || [])[1] || "";
@@ -69,12 +89,22 @@ jobs:
           }
 
           async function get(url) {
-            const waits = [0, 1500, 4000, 8000];
+            const waits = [0, 500, 1500];
             let last;
             for (const w of waits) {
               if (w) await sleep(w);
               try {
-                const r = await fetch(url, { headers: { "User-Agent": UA, "Accept": "application/json, application/atom+xml, */*" } });
+                const ctl = new AbortController();
+                const timeout = setTimeout(() => ctl.abort(), 10000);
+                let r;
+                try {
+                  r = await fetch(url, {
+                    headers: { "User-Agent": UA, "Accept": "application/json, application/atom+xml, */*" },
+                    signal: ctl.signal
+                  });
+                } finally {
+                  clearTimeout(timeout);
+                }
                 if (r.status === 429) throw new Error("HTTP 429");
                 if (!r.ok) throw new Error("HTTP " + r.status);
                 return r;
@@ -130,6 +160,8 @@ jobs:
 
           async function fetchSub(sub) {
             const tries = [
+              async () => fromMirror(await (await get(`https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=${encodeURIComponent(sub)}&limit=100&sort=desc`)).json(), sub),
+              async () => fromMirror(await (await get(`https://api.pullpush.io/reddit/search/submission/?subreddit=${encodeURIComponent(sub)}&size=100&sort=desc&sort_type=created_utc`)).json(), sub),
               async () => fromJson(await (await getOAuth(`https://oauth.reddit.com/r/${sub}/new.json?limit=50&raw_json=1`)).json(), sub),
               async () => fromJson(await (await get(`https://www.reddit.com/r/${sub}/new.json?limit=50&raw_json=1`)).json(), sub),
               async () => fromJson(await (await get(`https://old.reddit.com/r/${sub}/new.json?limit=50&raw_json=1`)).json(), sub),

@@ -48,7 +48,7 @@ GitHub Action (scheduled)  ->  posts.json  ->  browser
 1. **A scheduled GitHub Action** (`.github/workflows/update-feed.yml`) fetches the newest posts from the three subreddits, merges them with the existing data, and commits the result to `posts.json`.
    - It is set to run every 20 minutes, but GitHub treats scheduled workflows as best-effort. In practice runs are often delayed or skipped, so expect the file to update every few hours rather than every 20 minutes.
    - It tries one combined request first, then fetches any missing subreddit on its own.
-   - If Reddit's JSON endpoint fails it falls back to `old.reddit.com`, public CORS relays, and then to RSS feeds.
+   - If Reddit is unavailable it tries Reddit archive mirrors (Arctic Shift and PullPush), `old.reddit.com`, public CORS relays, and RSS feeds.
    - If a subreddit can't be fetched at all, the previous posts for it are kept rather than dropped.
    - The commit only happens when something actually changed.
    - If every source fails, the workflow fails visibly instead of publishing stale data as a successful update.
