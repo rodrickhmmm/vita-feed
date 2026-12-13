@@ -42,11 +42,40 @@ jobs:
             .replace(/&#39;|&#x27;/g, "'").replace(/&amp;/g, "&");
           const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+          function mediaFor(d) {
+            const media = [];
+            const preview = d.preview && d.preview.images && d.preview.images[0];
+            const poster = preview && preview.source && decode(preview.source.url || "");
+            const video = d.secure_media?.reddit_video?.fallback_url
+              || d.media?.reddit_video?.fallback_url
+              || d.preview?.reddit_video_preview?.fallback_url;
+            if (video) {
+              media.push({ type: "video", url: decode(video), poster: poster || null });
+              return media;
+            }
+
+            const metadata = d.media_metadata || {};
+            const gallery = d.gallery_data && d.gallery_data.items || [];
+            for (const item of gallery) {
+              const entry = metadata[item.media_id];
+              const url = entry && entry.s && entry.s.u;
+              if (url && media.length < 8) media.push({ type: "image", url: decode(url) });
+            }
+            if (!media.length && poster && d.post_hint === "image") {
+              media.push({ type: "image", url: poster });
+            }
+            if (!media.length && d.post_hint === "image" && d.url) {
+              media.push({ type: "image", url: decode(d.url) });
+            }
+            return media;
+          }
+
           function fromJson(j, sub) {
             return j.data.children.map(c => c.data).filter(d => !d.stickied).map(d => ({
               id: d.id, sub: sub || d.subreddit, title: d.title, flair: d.link_flair_text || null, score: d.score,
               comments: d.num_comments, created: d.created_utc, author: d.author,
               body: d.selftext || null,
+              media: mediaFor(d),
               permalink: "https://www.reddit.com" + d.permalink,
               link: d.is_self ? null : d.url, domain: d.domain,
               thumb: /^https?:/.test(d.thumbnail || "") ? d.thumbnail : null
@@ -65,6 +94,7 @@ jobs:
               created: d.created_utc || (d.created ? Date.parse(d.created) / 1000 : 0),
               author: d.author || "[deleted]",
               body: d.selftext || null,
+              media: mediaFor(d),
               permalink: d.permalink
                 ? ("https://www.reddit.com" + d.permalink)
                 : (d.url || "https://www.reddit.com/r/" + sub),
