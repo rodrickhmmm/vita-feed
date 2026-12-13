@@ -121,8 +121,8 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
     return Math.floor(d / 86400) + " d ago";
   }
 
-  function oldReddit(url) {
-    return String(url || "").replace(/^https?:\/\/(www\.)?reddit\.com/i, "http://old.reddit.com");
+  function redditUrl(url) {
+    return String(url || "").replace(/^https?:\/\/(www\.|old\.)?reddit\.com/i, "https://www.reddit.com");
   }
 
   function visible() {
@@ -147,7 +147,7 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
       p = items[j];
       d = document.createElement("div"); d.className = "post";
       a = document.createElement("a"); a.className = "t";
-      a.href = oldReddit(p.permalink); a.appendChild(document.createTextNode(p.title));
+      a.href = redditUrl(p.permalink); a.appendChild(document.createTextNode(p.title));
       m = document.createElement("div"); m.className = "meta";
       s = document.createElement("span"); s.className = "sub"; s.style.color = COLORS[p.sub] || "#cdaeff"; s.appendChild(document.createTextNode("r/" + p.sub));
       m.appendChild(s);
