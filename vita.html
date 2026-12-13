@@ -47,6 +47,10 @@ input,select{margin:0 6px 6px 0;padding:6px 9px;border:1px solid #3f4d5f;border-
 .meta{margin-top:5px;font-size:13px;color:#d3d8e4}
 .post-title{font-size:19px;font-weight:700}
 .post-body,.comment-body{margin:12px 0;white-space:pre-wrap;overflow-wrap:break-word}
+.post-media{margin:12px 0}
+.post-media img,.post-media video{display:block;max-width:100%;height:auto;margin:8px auto;background:#111}
+.post-media video{width:100%}
+.media-note{margin-top:5px;font-size:13px;color:#d3d8e4}
 .post-message{margin:12px 0;color:#d3d8e4}
 .comment{margin:8px 0 0;padding:9px 11px;background:#454b60}
 .comment-replies{margin-left:14px}
@@ -149,6 +153,57 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
     return a;
   }
 
+  function mediaUrl(url) {
+    return /^https?:\/\//i.test(String(url || "")) ? String(url) : "";
+  }
+
+  function imageUrl(url) {
+    var parts = mediaUrl(url).split("?"), query, hash;
+    if (parts.length < 2) { return url; }
+    hash = parts[1].indexOf("#");
+    query = hash < 0 ? parts[1] : parts[1].substring(0, hash);
+    if (hash >= 0) { parts[2] = parts[1].substring(hash); }
+    query = query.split("&").filter(function (part) { return !/^auto=webp$/i.test(part); }).join("&");
+    return parts[0] + (query ? "?" + query : "") + (parts[2] || "");
+  }
+
+  function renderMedia(post, root) {
+    var media = post.media || [], j, item, url, holder, image, video, source, link, note;
+    if (!media.length && mediaUrl(post.thumb)) {
+      media = [{ type: "image", url: post.thumb }];
+    }
+    for (j = 0; j < media.length; j++) {
+      item = media[j];
+      url = mediaUrl(item && item.url);
+      if (!url) { continue; }
+      holder = document.createElement("div"); holder.className = "post-media";
+      if (item.type === "video") {
+        video = document.createElement("video"); video.controls = true; video.preload = "metadata";
+        video.setAttribute("playsinline", "playsinline");
+        if (mediaUrl(item.poster)) { video.poster = mediaUrl(item.poster); }
+        source = document.createElement("source"); source.src = url; source.type = "video/mp4";
+        video.appendChild(source);
+        holder.appendChild(video);
+        link = postLink("Open video directly", url);
+        holder.appendChild(link);
+      } else if (item.type === "image") {
+        url = imageUrl(url);
+        image = document.createElement("img"); image.src = url; image.alt = post.title || "Post image";
+        image.onerror = function () {
+          this.style.display = "none";
+          note = document.createElement("div"); note.className = "media-note";
+          note.appendChild(document.createTextNode("This image format could not be displayed."));
+          this.parentNode.appendChild(note);
+        };
+        holder.appendChild(image);
+        holder.appendChild(postLink("Open image directly", url));
+      } else {
+        continue;
+      }
+      root.appendChild(holder);
+    }
+  }
+
   function renderPost() {
     var id = requestedPost(), post = null, j, root = $("postDetail"), d, title, meta, body, message, original;
     $("feedView").style.display = id ? "none" : "block";
@@ -179,11 +234,12 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
       body = document.createElement("div"); body.className = "post-body";
       body.appendChild(document.createTextNode(post.body));
       d.appendChild(body);
-    } else {
+    } else if (!(post.media && post.media.length) && !post.thumb) {
       message = document.createElement("div"); message.className = "post-message";
       message.appendChild(document.createTextNode(post.link ? "This is a link post; open its linked content below." : "Post text is not available in the feed cache."));
       d.appendChild(message);
     }
+    renderMedia(post, d);
     if (post.link) { d.appendChild(postLink("Open linked content", post.link)); }
     original = redditUrl(post.permalink || ("https://www.reddit.com/comments/" + encodeURIComponent(id)));
     d.appendChild(postLink("Open Reddit comments" + (post.comments == null ? "" : " (" + post.comments + ")"), original));
@@ -204,7 +260,7 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
       var x, timer, settled = false;
       if (index >= routes.length) {
         $("commentsStatus").innerHTML = "";
-        $("commentsStatus").appendChild(document.createTextNode("Comments could not be loaded in this browser. The post text and links are shown above."));
+        $("commentsStatus").appendChild(document.createTextNode("Comments could not be loaded in this browser. The post content is shown above."));
         return;
       }
       x = new XMLHttpRequest();

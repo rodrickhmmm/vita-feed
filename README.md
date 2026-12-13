@@ -33,7 +33,7 @@ Vita Feed collects the latest PS Vita homebrew news in one place. It pulls recen
 - Dark and light theme, remembered between visits.
 - Works on mobile.
 - Includes a separate Lite version optimized for the PS Vita browser at [`vita.html`](https://rodrickhmmm.github.io/vita-feed/vita.html). The main page offers it automatically when it detects a PS Vita or an older browser.
-- In the Lite version, tapping a post opens a simple reader with its cached text, links and (when Reddit or a public relay is reachable) comments, avoiding Reddit's incompatible page layout.
+- In the Lite version, tapping a post opens a simple reader with cached text, images, galleries and MP4 video, plus (when Reddit or a public relay is reachable) comments, avoiding Reddit's incompatible page layout.
 - Links to a view directly with `#feed` or `#tracker`.
 
 ## How it works
@@ -54,7 +54,7 @@ GitHub Action (scheduled)  ->  posts.json  ->  browser
    - The commit only happens when something actually changed.
    - If every source fails, the workflow fails visibly instead of publishing stale data as a successful update.
 2. **The page loads `posts.json` first**, so the feed appears right away from the same origin, with no browser blocking. The status line shows how old the data is.
-3. **If the file is more than an hour old or a subreddit is missing**, the page tops it up from Reddit in the background, directly or through public CORS relays. It keeps a copy in `localStorage` as a last resort and refreshes itself every 5 minutes. The Vita Lite reader uses the post text cached in `posts.json`.
+3. **If the file is more than an hour old or a subreddit is missing**, the page tops it up from Reddit in the background, directly or through public CORS relays. It keeps a copy in `localStorage` as a last resort and refreshes itself every 5 minutes. The Vita Lite reader uses the post text and media URLs cached in `posts.json`.
 4. **The Ports tracker** reads the Google Sheet directly from the browser. The sheet has to stay shared as viewable by link.
 
 ## Known limitations
