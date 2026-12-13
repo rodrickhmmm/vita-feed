@@ -45,6 +45,11 @@ input,select{margin:0 6px 6px 0;padding:6px 9px;border:1px solid #3f4d5f;border-
 .post{margin:0 0 8px;padding:11px 14px;border-radius:4px;background:#5b6075;color:#f6f7fb}
 .post a.t{display:block;color:#f6f7fb;font-weight:600;text-decoration:none}
 .meta{margin-top:5px;font-size:13px;color:#d3d8e4}
+.post-title{font-size:19px;font-weight:700}
+.post-body,.comment-body{margin:12px 0;white-space:pre-wrap;overflow-wrap:break-word}
+.post-message{margin:12px 0;color:#d3d8e4}
+.comment{margin:8px 0 0;padding:9px 11px;background:#454b60}
+.comment-replies{margin-left:14px}
 .sub{font-weight:700}
 .tag{display:inline-block;margin:0 6px 0 0;padding:1px 7px;border-radius:3px;background:rgba(255,255,255,.17);color:#f6f7fb;font-size:12px}
 .tag.new{background:#e2a72f;color:#221500;font-weight:700}
@@ -82,6 +87,12 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
 <div id="status">Loading...</div>
 <div id="list"></div>
 <button class="go" id="more" type="button" style="display:none">Show more</button>
+</div>
+<div id="postView" style="display:none">
+<button class="go" id="backToFeed" type="button">Back to feed</button>
+<div id="postDetail"></div>
+<div id="commentsStatus"></div>
+<div id="commentsList"></div>
 </div>
 <div id="trackView" style="display:none">
 <div class="bar">
@@ -125,6 +136,140 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
     return String(url || "").replace(/^https?:\/\/(www\.|old\.)?reddit\.com/i, "https://www.reddit.com");
   }
 
+  function requestedPost() {
+    var match = String(location.search || "").match(/[?&]post=([a-z0-9]+)/i);
+    return match ? match[1] : "";
+  }
+
+  function postLink(text, href) {
+    var a = document.createElement("a");
+    a.className = "getbtn";
+    a.href = href;
+    a.appendChild(document.createTextNode(text));
+    return a;
+  }
+
+  function renderPost() {
+    var id = requestedPost(), post = null, j, root = $("postDetail"), d, title, meta, body, message, original;
+    $("feedView").style.display = id ? "none" : "block";
+    $("postView").style.display = id ? "block" : "none";
+    if (!id) { return; }
+    root.innerHTML = "";
+    $("commentsStatus").innerHTML = "";
+    $("commentsList").innerHTML = "";
+    for (j = 0; j < posts.length; j++) {
+      if (posts[j].id === id) { post = posts[j]; break; }
+    }
+    if (!post) {
+      message = document.createElement("div"); message.className = "post-message";
+      message.appendChild(document.createTextNode("This post is not in the current feed cache."));
+      root.appendChild(message);
+      root.appendChild(postLink("Try Reddit", "https://www.reddit.com/comments/" + encodeURIComponent(id)));
+      loadComments(id);
+      return;
+    }
+    d = document.createElement("div"); d.className = "post";
+    title = document.createElement("div"); title.className = "post-title";
+    title.appendChild(document.createTextNode(post.title || "Untitled post"));
+    d.appendChild(title);
+    meta = document.createElement("div"); meta.className = "meta";
+    meta.appendChild(document.createTextNode("r/" + post.sub + (post.author ? " - u/" + post.author : "") + " - " + ago(post.created)));
+    d.appendChild(meta);
+    if (post.body) {
+      body = document.createElement("div"); body.className = "post-body";
+      body.appendChild(document.createTextNode(post.body));
+      d.appendChild(body);
+    } else {
+      message = document.createElement("div"); message.className = "post-message";
+      message.appendChild(document.createTextNode(post.link ? "This is a link post; open its linked content below." : "Post text is not available in the feed cache."));
+      d.appendChild(message);
+    }
+    if (post.link) { d.appendChild(postLink("Open linked content", post.link)); }
+    original = redditUrl(post.permalink || ("https://www.reddit.com/comments/" + encodeURIComponent(id)));
+    d.appendChild(postLink("Open Reddit comments" + (post.comments == null ? "" : " (" + post.comments + ")"), original));
+    root.appendChild(d);
+    loadComments(id);
+  }
+
+  function loadComments(id) {
+    var target = "https://www.reddit.com/comments/" + encodeURIComponent(id) + ".json?limit=25&raw_json=1&sort=top";
+    var routes = [
+      "https://api.allorigins.win/raw?url=" + encodeURIComponent(target),
+      "https://corsproxy.io/?url=" + encodeURIComponent(target),
+      target
+    ];
+    $("commentsStatus").appendChild(document.createTextNode("Loading comments..."));
+
+    function attempt(index) {
+      var x, timer, settled = false;
+      if (index >= routes.length) {
+        $("commentsStatus").innerHTML = "";
+        $("commentsStatus").appendChild(document.createTextNode("Comments could not be loaded in this browser. The post text and links are shown above."));
+        return;
+      }
+      x = new XMLHttpRequest();
+      timer = setTimeout(function () { fail(); }, 7000);
+      function fail() {
+        if (settled) { return; }
+        settled = true;
+        clearTimeout(timer);
+        if (x.readyState !== 4) { x.abort(); }
+        attempt(index + 1);
+      }
+      x.onreadystatechange = function () {
+        var data;
+        if (x.readyState !== 4 || settled) { return; }
+        if (x.status < 200 || x.status >= 300) { fail(); return; }
+        try { data = JSON.parse(x.responseText); } catch (e) { fail(); return; }
+        if (!data || !data[1] || !data[1].data || !data[1].data.children) { fail(); return; }
+        settled = true;
+        clearTimeout(timer);
+        renderComments(data[1].data.children);
+      };
+      x.onerror = fail;
+      x.open("GET", routes[index], true);
+      x.send(null);
+    }
+
+    attempt(0);
+  }
+
+  function renderComments(children) {
+    var root = $("commentsList"), status = $("commentsStatus"), shown = 0, j, item, data, card, meta, body, replies, k, reply;
+    root.innerHTML = "";
+    for (j = 0; j < children.length; j++) {
+      item = children[j];
+      if (!item || item.kind !== "t1" || !item.data) { continue; }
+      data = item.data;
+      card = document.createElement("div"); card.className = "comment";
+      meta = document.createElement("div"); meta.className = "meta";
+      meta.appendChild(document.createTextNode("u/" + (data.author || "[deleted]") + (data.score == null ? "" : " - " + data.score + " points")));
+      card.appendChild(meta);
+      body = document.createElement("div"); body.className = "comment-body";
+      body.appendChild(document.createTextNode(data.body || "[deleted]"));
+      card.appendChild(body);
+      replies = data.replies && data.replies.data ? data.replies.data.children : [];
+      if (replies.length) {
+        var replyBox = document.createElement("div"); replyBox.className = "comment-replies";
+        for (k = 0; k < replies.length && k < 3; k++) {
+          reply = replies[k];
+          if (!reply || reply.kind !== "t1" || !reply.data) { continue; }
+          var replyCard = document.createElement("div"); replyCard.className = "comment";
+          var replyMeta = document.createElement("div"); replyMeta.className = "meta";
+          replyMeta.appendChild(document.createTextNode("u/" + (reply.data.author || "[deleted]")));
+          var replyBody = document.createElement("div"); replyBody.className = "comment-body";
+          replyBody.appendChild(document.createTextNode(reply.data.body || "[deleted]"));
+          replyCard.appendChild(replyMeta); replyCard.appendChild(replyBody); replyBox.appendChild(replyCard);
+        }
+        card.appendChild(replyBox);
+      }
+      root.appendChild(card);
+      shown++;
+    }
+    status.innerHTML = "";
+    status.appendChild(document.createTextNode(shown ? "Top comments" : "No comments were returned."));
+  }
+
   function visible() {
     var q = $("q").value.toLowerCase(), topic = $("topic").value, out = [], j, p, text;
     for (j = 0; j < posts.length; j++) {
@@ -147,7 +292,7 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
       p = items[j];
       d = document.createElement("div"); d.className = "post";
       a = document.createElement("a"); a.className = "t";
-      a.href = redditUrl(p.permalink); a.appendChild(document.createTextNode(p.title));
+      a.href = "vita.html?post=" + encodeURIComponent(p.id); a.appendChild(document.createTextNode(p.title));
       m = document.createElement("div"); m.className = "meta";
       s = document.createElement("span"); s.className = "sub"; s.style.color = COLORS[p.sub] || "#cdaeff"; s.appendChild(document.createTextNode("r/" + p.sub));
       m.appendChild(s);
@@ -186,12 +331,13 @@ a.getbtn{display:inline-block;margin:7px 8px 0 0;padding:5px 11px;border-radius:
       if (x.status >= 200 && x.status < 300) {
         try { data = JSON.parse(x.responseText); } catch (e) { data = null; }
       }
-      if (data && data.posts) { posts = data.posts; updated = data.updated || 0; shown = PAGE; render(); }
+      if (data && data.posts) { posts = data.posts; updated = data.updated || 0; shown = PAGE; render(); renderPost(); }
       else { $("status").innerHTML = "Could not load posts. Press Refresh to try again."; }
     };
     x.send(null);
   }
 
+  $("backToFeed").onclick = function () { window.location.href = "vita.html"; };
   $("q").onkeyup = function () { shown = PAGE; render(); };
   $("topic").onchange = function () { shown = PAGE; render(); };
   $("only").onclick = function () { shown = PAGE; render(); };
