@@ -46,6 +46,7 @@ jobs:
             return j.data.children.map(c => c.data).filter(d => !d.stickied).map(d => ({
               id: d.id, sub: sub || d.subreddit, title: d.title, flair: d.link_flair_text || null, score: d.score,
               comments: d.num_comments, created: d.created_utc, author: d.author,
+              body: d.selftext || null,
               permalink: "https://www.reddit.com" + d.permalink,
               link: d.is_self ? null : d.url, domain: d.domain,
               thumb: /^https?:/.test(d.thumbnail || "") ? d.thumbnail : null
@@ -63,6 +64,7 @@ jobs:
               comments: d.num_comments ?? d.comments ?? null,
               created: d.created_utc || (d.created ? Date.parse(d.created) / 1000 : 0),
               author: d.author || "[deleted]",
+              body: d.selftext || null,
               permalink: d.permalink
                 ? ("https://www.reddit.com" + d.permalink)
                 : (d.url || "https://www.reddit.com/r/" + sub),
@@ -82,6 +84,7 @@ jobs:
                 score: null, comments: null,
                 created: Date.parse(g(/<updated>([^<]+)<\/updated>/)) / 1000,
                 author: g(/<author>\s*<name>\/?(?:u\/)?([^<]*)<\/name>/),
+                body: decode(g(/<summary[^>]*>([\s\S]*?)<\/summary>/)).replace(/<[^>]*>/g, "").trim() || null,
                 permalink: decode(link), link: null, domain: "reddit.com",
                 thumb: decode(g(/<media:thumbnail[^>]*url="([^"]+)"/)) || null
               };
