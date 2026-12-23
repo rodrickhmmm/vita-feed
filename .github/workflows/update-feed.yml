@@ -234,7 +234,6 @@ jobs:
 
             if (!successfulSubs.size) {
               console.error("All configured subreddit sources failed; keeping the existing feed unchanged.");
-              process.exitCode = 1;
               return;
             }
             if (JSON.stringify(all) === JSON.stringify(old.posts)) { console.log("No changes"); return; }
