@@ -48,11 +48,9 @@ GitHub Action (scheduled)  ->  posts.json  ->  browser
 
 1. **A scheduled GitHub Action** (`.github/workflows/update-feed.yml`) fetches the newest posts from the three subreddits, merges them with the existing data, and commits the result to `posts.json`.
    - It is set to run every 20 minutes, but GitHub treats scheduled workflows as best-effort. In practice runs are often delayed or skipped, so expect the file to update every few hours rather than every 20 minutes.
-   - It tries one combined request first, then fetches any missing subreddit on its own.
-   - If Reddit is unavailable it tries Reddit archive mirrors (Arctic Shift and PullPush), `old.reddit.com`, public CORS relays, and RSS feeds.
+   - It fetches each subreddit from Reddit's official API using OAuth, with Reddit RSS as a metadata-limited fallback.
    - If a subreddit can't be fetched at all, the previous posts for it are kept rather than dropped.
-   - The commit only happens when something actually changed.
-   - If every source fails, the workflow fails visibly instead of publishing stale data as a successful update.
+   - The commit only happens when something actually changed. If every source fails, the workflow fails visibly and leaves the existing feed unchanged.
 2. **The page loads `posts.json` first**, so the feed appears right away from the same origin, with no browser blocking. The status line shows how old the data is.
 3. **If the file is more than an hour old or a subreddit is missing**, the page tops it up from Reddit in the background, directly or through public CORS relays. It keeps a copy in `localStorage` as a last resort and refreshes itself every 5 minutes. The Vita Lite reader uses the post text and media URLs cached in `posts.json`.
 4. **The Ports tracker** reads the Google Sheet directly from the browser. The sheet has to stay shared as viewable by link.
@@ -77,12 +75,12 @@ Then open <http://localhost:8000>. Opening `index.html` straight from disk also 
 
 To refresh `posts.json` yourself, run the workflow manually from the **Actions** tab (*Update Vita feed* -> *Run workflow*). The script lives inline in the workflow file and needs Node 20.
 
-For the most reliable updater runs, add these repository secrets under **Settings -> Secrets and variables -> Actions**:
+The updater requires Reddit API credentials. Add these repository secrets under **Settings -> Secrets and variables -> Actions**:
 
 - `REDDIT_CLIENT_ID`
 - `REDDIT_CLIENT_SECRET`
 
-Create a Reddit application at <https://www.reddit.com/prefs/apps>, choose **script**, and use the application ID and secret for those values. The workflow works without them, but unauthenticated Reddit requests are more likely to be rate-limited.
+Create a Reddit application at <https://www.reddit.com/prefs/apps>, choose **script**, and use the application ID and secret for those values. The update job exits immediately with a clear error if either secret is missing.
 
 ## Contributing
 
