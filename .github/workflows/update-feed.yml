@@ -296,8 +296,7 @@ jobs:
             }
 
             if (!successfulSubs.size) {
-              console.error("All configured subreddit sources failed; refusing to publish stale data.");
-              process.exitCode = 1;
+              console.warn("All configured subreddit sources failed; keeping the existing feed unchanged.");
               return;
             }
             if (JSON.stringify(all) === JSON.stringify(old.posts)) { console.log("No changes"); return; }
