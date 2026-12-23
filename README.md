@@ -48,7 +48,7 @@ GitHub Action (scheduled)  ->  posts.json  ->  browser
 
 1. **A scheduled GitHub Action** (`.github/workflows/update-feed.yml`) fetches the newest posts from the three subreddits, merges them with the existing data, and commits the result to `posts.json`.
    - It is set to run every 20 minutes, but GitHub treats scheduled workflows as best-effort. In practice runs are often delayed or skipped, so expect the file to update every few hours rather than every 20 minutes.
-   - It fetches each subreddit from Reddit's official API using OAuth, with Reddit RSS as a metadata-limited fallback.
+   - It fetches each subreddit from Reddit's official API using OAuth when credentials are configured, with Reddit RSS as a metadata-limited fallback and the default when they are not.
    - If a subreddit can't be fetched at all, the previous posts for it are kept rather than dropped.
    - The commit only happens when something actually changed. If every source fails, the workflow fails visibly and leaves the existing feed unchanged.
 2. **The page loads `posts.json` first**, so the feed appears right away from the same origin, with no browser blocking. The status line shows how old the data is.
@@ -75,12 +75,12 @@ Then open <http://localhost:8000>. Opening `index.html` straight from disk also 
 
 To refresh `posts.json` yourself, run the workflow manually from the **Actions** tab (*Update Vita feed* -> *Run workflow*). The script lives inline in the workflow file and needs Node 20.
 
-The updater requires Reddit API credentials. Add these repository secrets under **Settings -> Secrets and variables -> Actions**:
+OAuth credentials are optional. Without them, the updater uses Reddit RSS, which provides less metadata. To enable OAuth, add these repository secrets under **Settings -> Secrets and variables -> Actions**:
 
 - `REDDIT_CLIENT_ID`
 - `REDDIT_CLIENT_SECRET`
 
-Create a Reddit application at <https://www.reddit.com/prefs/apps>, choose **script**, and use the application ID and secret for those values. The update job exits immediately with a clear error if either secret is missing.
+Create a Reddit application at <https://www.reddit.com/prefs/apps>, choose **script**, and use the application ID and secret for those values.
 
 ## Contributing
 
