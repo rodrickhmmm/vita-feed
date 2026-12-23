@@ -171,18 +171,24 @@ jobs:
             return r;
           }
 
+          const hasOAuthCredentials = Boolean(process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET);
           let oauthToken = null;
-          const oauthTokenPromise = getOAuthToken().catch(e => {
-            console.log(`OAuth failed (${e.message})`);
-            return null;
-          });
+          const oauthTokenPromise = hasOAuthCredentials
+            ? getOAuthToken().catch(e => {
+                console.log(`OAuth failed (${e.message})`);
+                return null;
+              })
+            : Promise.resolve(null);
 
           async function fetchSub(sub) {
-            const tries = [
-              async () => fromJson(await (await getOAuth(`https://oauth.reddit.com/r/${sub}/new.json?limit=50&raw_json=1`)).json(), sub),
+            const tries = [];
+            if (hasOAuthCredentials) {
+              tries.push(async () => fromJson(await (await getOAuth(`https://oauth.reddit.com/r/${sub}/new.json?limit=50&raw_json=1`)).json(), sub));
+            }
+            tries.push(
               async () => fromAtom(await (await get(`https://www.reddit.com/r/${sub}/new/.rss?limit=50`)).text(), sub),
               async () => fromAtom(await (await get(`https://old.reddit.com/r/${sub}/new/.rss?limit=50`)).text(), sub)
-            ];
+            );
             let last;
             for (const t of tries) {
               try { const p = await t(); if (p.length) return p; } catch (e) { last = e; }
@@ -201,12 +207,6 @@ jobs:
           }
 
           (async () => {
-            if (!process.env.REDDIT_CLIENT_ID || !process.env.REDDIT_CLIENT_SECRET) {
-              console.error("Set the REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET repository secrets to enable feed updates.");
-              process.exitCode = 1;
-              return;
-            }
-
             let all = [];
             for (const sub of SUBS) {
               try {
